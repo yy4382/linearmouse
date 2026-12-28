@@ -6,9 +6,10 @@ import SwiftUI
 struct ButtonMappingAction: View {
     @Binding var action: Scheme.Buttons.Mapping.Action
     var label: LocalizedStringKey = "Action"
+    var isSwipe = false
 
     var body: some View {
-        ButtonMappingActionPicker(actionType: $action.kind, label: label)
+        ButtonMappingActionPicker(actionType: $action.kind, label: label, isSwipe: isSwipe)
 
         switch action {
         case .arg0:

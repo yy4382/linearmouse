@@ -990,6 +990,11 @@
       ],
       "type": "object"
     },
+    "Scheme.Buttons.Mapping.NativeSwipe": {
+      "const": "nativeSwipe",
+      "description": "Follow a button drag to switch Spaces or show Mission Control or App Exposé. For swipe outcomes only.",
+      "type": "string"
+    },
     "Scheme.Buttons.Mapping.None": {
       "const": "none",
       "description": "Prevent the button events.",
@@ -1220,20 +1225,30 @@
         }
       ]
     },
+    "Scheme.Buttons.Mapping.SwipeAction": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Scheme.Buttons.Mapping.Action"
+        },
+        {
+          "$ref": "#/definitions/Scheme.Buttons.Mapping.NativeSwipe"
+        }
+      ]
+    },
     "Scheme.Buttons.Mapping.SwipeActions": {
       "additionalProperties": false,
       "properties": {
         "down": {
-          "$ref": "#/definitions/Scheme.Buttons.Mapping.Action"
+          "$ref": "#/definitions/Scheme.Buttons.Mapping.SwipeAction"
         },
         "left": {
-          "$ref": "#/definitions/Scheme.Buttons.Mapping.Action"
+          "$ref": "#/definitions/Scheme.Buttons.Mapping.SwipeAction"
         },
         "right": {
-          "$ref": "#/definitions/Scheme.Buttons.Mapping.Action"
+          "$ref": "#/definitions/Scheme.Buttons.Mapping.SwipeAction"
         },
         "up": {
-          "$ref": "#/definitions/Scheme.Buttons.Mapping.Action"
+          "$ref": "#/definitions/Scheme.Buttons.Mapping.SwipeAction"
         }
       },
       "type": "object"

@@ -789,11 +789,13 @@ declare namespace Scheme {
         behavior: "perform" | "repeat" | "hold" | "remap";
       };
 
+      type SwipeAction = Action | NativeSwipe;
+
       type SwipeActions = {
-        up?: Action;
-        down?: Action;
-        left?: Action;
-        right?: Action;
+        up?: SwipeAction;
+        down?: SwipeAction;
+        left?: SwipeAction;
+        right?: SwipeAction;
       };
 
       type Button = PhysicalButton | LogitechControlButton;
@@ -873,6 +875,11 @@ declare namespace Scheme {
        * @description Prevent the button events.
        */
       type None = "none";
+
+      /**
+       * @description Follow a button drag to switch Spaces or show Mission Control or App Exposé. For swipe outcomes only.
+       */
+      type NativeSwipe = "nativeSwipe";
 
       /**
        * @description Mission Control.

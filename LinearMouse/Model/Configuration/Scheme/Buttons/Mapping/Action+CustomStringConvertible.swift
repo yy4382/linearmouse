@@ -21,6 +21,8 @@ extension Scheme.Buttons.Mapping.Action.Arg0: CustomStringConvertible {
             return NSLocalizedString("Default action", comment: "")
         case .none:
             return NSLocalizedString("No action", comment: "")
+        case .nativeSwipe:
+            return NSLocalizedString("Native four-way swipe", comment: "")
         case .missionControl:
             return NSLocalizedString(
                 "Mission Control",

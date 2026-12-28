@@ -556,6 +556,17 @@ The following table lists all the buttons:
 `{ "action": { "run": "open -a Launchpad" } }` assigns a shell command `open -a LaunchPad` to
 the button. When the button is clicked, the shell command will be executed.
 
+### Native four-way swipe
+
+On supported macOS 27 or later systems, record a button swipe and select **Native Four-Way Swipe**.
+Saving fills unassigned directions for that trigger in the selected scheme. Existing directions
+keep their actions. In JSON, set each desired direction in `outcomes.swipe` to `"nativeSwipe"`.
+
+Drag horizontally to switch Spaces, up for Mission Control, or down for App Exposé (enable the
+App Exposé gesture in macOS first). Drag back before releasing to cancel. Native swipes lock
+onto the dominant axis after 7 points of movement and then follow the mouse. The configurable
+threshold below still applies to ordinary swipes.
+
 ### Swipe settings
 
 In **Buttons → Button Mappings**, swipe settings apply to all swipe mappings for the selected

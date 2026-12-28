@@ -47104,6 +47104,16 @@
         }
       }
     },
+    "Native four-way swipe" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原生四向手势"
+          }
+        }
+      }
+    },
     "Never" : {
       "localizations" : {
         "af" : {

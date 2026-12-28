@@ -53,6 +53,22 @@ struct ButtonMappingEngine {
         case ended(PressAction, buttons: Set<Button>)
     }
 
+    enum NativeSwipeEvent: Equatable {
+        enum Axis: Equatable {
+            case horizontal, vertical
+
+            func delta(x: Double, y: Double) -> Double {
+                self == .horizontal ? x : y
+            }
+        }
+
+        /// Deltas use physical mouse coordinates, including negative Y for upward movement.
+        case began(axis: Axis, delta: Double)
+        case changed(delta: Double)
+        case ended
+        case cancelled
+    }
+
     enum PointerHandling: Equatable {
         case forwardAsMovement
         case remap(to: CGMouseButton)
@@ -72,6 +88,7 @@ struct ButtonMappingEngine {
         /// The final action in this output is the impulse from this wheel mapping.
         var wheelMappingIndex: Int?
         var lifecycleEvents = [LifecycleEvent]()
+        var nativeSwipeEvents = [NativeSwipeEvent]()
         var replaysBufferedEvents = false
         /// A pending interaction committed, so its retained physical events
         /// must not be visible to the system or a later fallback stream.
@@ -103,6 +120,7 @@ struct ButtonMappingEngine {
             buffersEvent = buffersEvent || output.buffersEvent
             actions += output.actions
             lifecycleEvents += output.lifecycleEvents
+            nativeSwipeEvents += output.nativeSwipeEvents
             replaysBufferedEvents = replaysBufferedEvents || output.replaysBufferedEvents
             discardsBufferedEvents = discardsBufferedEvents || output.discardsBufferedEvents
             forwardsCapturedEvent = forwardsCapturedEvent || output.forwardsCapturedEvent
@@ -172,6 +190,7 @@ struct ButtonMappingEngine {
         var remainingButtons: Set<Button>
         var heldButtons: Set<Button>
         var pressAction: PressAction?
+        var nativeSwipeAxis: NativeSwipeEvent.Axis?
         var blocksImpulses: Bool
         var locksPointer: Bool
     }
@@ -580,9 +599,17 @@ struct ButtonMappingEngine {
             return output
         }
 
-        if let button,
-           let active = activeCaptures.first(where: { $0.remainingButtons.contains(button) }) {
+        if let active = activeCaptures.first(where: { capture in
+            button.map { capture.remainingButtons.contains($0) } ?? (capture.nativeSwipeAxis != nil)
+        }) {
             output.consumesEvent = true
+            if let axis = active.nativeSwipeAxis {
+                let delta = axis.delta(x: deltaX, y: deltaY)
+                if delta != 0 {
+                    output.nativeSwipeEvents.append(.changed(delta: delta))
+                }
+                return output
+            }
             switch active.pressAction?.behavior {
             case .repeat, .hold:
                 output.pointerHandling = .forwardAsMovement
@@ -619,16 +646,7 @@ struct ButtonMappingEngine {
         session.deltaY += deltaY
         self.session = session
 
-        guard session.resolution != nil,
-              let direction = swipeDirection(deltaX: session.deltaX, deltaY: session.deltaY),
-              let action = configuredAction(swipeAction(in: session, direction: direction)) else {
-            return output
-        }
-
-        output.actions.append(action)
-        output.discardsBufferedEvents = true
-        session.commitment = .statefulAction
-        commit(session)
+        commitSwipeIfPossible(session, output: &output)
         return output
     }
 
@@ -721,13 +739,18 @@ struct ButtonMappingEngine {
             }
             return .ended(pressAction, buttons: active.buttons)
         }
+        let cancelsSwipe = activeCaptures.contains { $0.nativeSwipeAxis != nil }
         session = nil
         activeCaptures.removeAll()
         retainedHeldButtons.removeAll()
         passthroughButtons.removeAll()
         pressedButtons.removeAll()
         pressedAt.removeAll()
-        return .init(lifecycleEvents: lifecycleEvents, replaysBufferedEvents: shouldReplay)
+        return .init(
+            lifecycleEvents: lifecycleEvents,
+            nativeSwipeEvents: cancelsSwipe ? [.cancelled] : [],
+            replaysBufferedEvents: shouldReplay
+        )
     }
 
     /// Cancels an interaction after a higher-priority recognizer claims the
@@ -738,6 +761,7 @@ struct ButtonMappingEngine {
     ) -> Output {
         var canceled = retainedHeldButtons.remove(button) != nil
         var canceledPendingSession = false
+        var canceledSwipe = false
         var lifecycleEvents = [LifecycleEvent]()
 
         if let session, session.involvedButtons.contains(button) {
@@ -757,6 +781,10 @@ struct ButtonMappingEngine {
             activeCaptures[index].remainingButtons.contains(button) {
             var active = activeCaptures[index]
             active.locksPointer = false
+            if active.nativeSwipeAxis != nil {
+                canceledSwipe = true
+                active.nativeSwipeAxis = nil
+            }
             if active.buttons.contains(button), let pressAction = active.pressAction {
                 lifecycleEvents.append(.ended(pressAction, buttons: active.buttons))
                 active.pressAction = nil
@@ -781,6 +809,7 @@ struct ButtonMappingEngine {
         return .init(
             consumesEvent: true,
             lifecycleEvents: lifecycleEvents,
+            nativeSwipeEvents: canceledSwipe ? [.cancelled] : [],
             replaysBufferedEvents: canceledPendingSession && replayingBufferedEvents,
             discardsBufferedEvents: canceledPendingSession && !replayingBufferedEvents
         )
@@ -929,24 +958,14 @@ struct ButtonMappingEngine {
                 recognitionComplete: true
             )
         }
-        if let direction = swipeDirection(deltaX: session.deltaX, deltaY: session.deltaY),
-           let action = configuredAction(swipeAction(in: session, direction: direction)) {
-            session.commitment = .statefulAction
-            commit(session)
-            return .init(
-                actions: [action],
-                discardsBufferedEvents: true,
-                recognitionPriority: recognitionPriority(of: best),
-                recognitionChord: best.trigger.chordButtons,
-                recognitionComplete: true
-            )
-        }
         self.session = session
-        return .init(
+        var output = Output(
             recognitionPriority: recognitionPriority(of: best),
             recognitionChord: best.trigger.chordButtons,
             recognitionComplete: true
         )
+        commitSwipeIfPossible(session, output: &output)
+        return output
     }
 
     private func candidateIsLessSpecific(_ lhs: Candidate, _ rhs: Candidate) -> Bool {
@@ -966,6 +985,37 @@ struct ButtonMappingEngine {
             return false
         }
         return last &- first <= policy.chordWindowNanoseconds
+    }
+
+    private mutating func commitSwipeIfPossible(_ session: Session, output: inout Output) {
+        guard let swipe = session.resolution?.candidate.mapping.outcomes?.swipe else {
+            return
+        }
+
+        let x = session.deltaX
+        let y = session.deltaY
+        let axis: NativeSwipeEvent.Axis = abs(x) >= abs(y) ? .horizontal : .vertical
+        let action = axis == .horizontal ? (x > 0 ? swipe.right : swipe.left) : (y > 0 ? swipe.down : swipe.up)
+
+        // Track native swipes as soon as movement exceeds the click tolerance.
+        if action == .arg0(.nativeSwipe) {
+            let delta = axis.delta(x: x, y: y)
+            let threshold = 7.0
+            guard abs(delta) > threshold, !activeCaptures.contains(where: { $0.nativeSwipeAxis != nil }) else {
+                return
+            }
+            output.nativeSwipeEvents.append(.began(axis: axis, delta: delta - copysign(threshold, delta)))
+            commit(session, nativeSwipeAxis: axis)
+        } else {
+            guard let direction = swipeDirection(deltaX: x, deltaY: y),
+                  let action = configuredAction(swipeAction(in: session, direction: direction)),
+                  action != .arg0(.nativeSwipe) else {
+                return
+            }
+            output.actions.append(action)
+            commit(session)
+        }
+        output.discardsBufferedEvents = true
     }
 
     private func swipeDirection(deltaX: Double, deltaY: Double) -> SwipeDirection? {
@@ -1069,6 +1119,10 @@ struct ButtonMappingEngine {
 
         var active = activeCaptures[index]
         var output = Output(consumesEvent: true)
+        if active.buttons.contains(button), active.nativeSwipeAxis != nil {
+            output.nativeSwipeEvents.append(.ended)
+            active.nativeSwipeAxis = nil
+        }
         if active.buttons.contains(button), let pressAction = active.pressAction {
             output.lifecycleEvents.append(.ended(pressAction, buttons: active.buttons))
             active.pressAction = nil
@@ -1093,6 +1147,7 @@ struct ButtonMappingEngine {
     private mutating func commit(
         _ session: Session,
         pressAction: PressAction? = nil,
+        nativeSwipeAxis: NativeSwipeEvent.Axis? = nil,
         blocksImpulses: Bool = true,
         additionalHeldButtons: Set<Button> = [],
         locksPointer: Bool? = nil
@@ -1108,6 +1163,7 @@ struct ButtonMappingEngine {
             remainingButtons: buttons.union(session.capturedButtons).intersection(pressedButtons),
             heldButtons: heldButtons,
             pressAction: pressAction,
+            nativeSwipeAxis: nativeSwipeAxis,
             blocksImpulses: blocksImpulses,
             locksPointer: locksPointer ?? self.locksPointer(in: session)
         )

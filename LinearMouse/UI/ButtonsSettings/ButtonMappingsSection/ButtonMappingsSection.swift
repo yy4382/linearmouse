@@ -98,9 +98,9 @@ struct ButtonMappingsSection: View {
                }) {
                 var existing = state.mappings[index]
                 existing.mergeOutcomes(from: mapping)
-                state.mappings[index] = existing
+                state.mappings[index] = existing.fillingNativeSwipeDirections(comparedTo: state.mappings[index])
             } else {
-                state.appendMapping(mapping)
+                state.appendMapping(mapping.fillingNativeSwipeDirections())
             }
 
         case .edit:
@@ -108,8 +108,29 @@ struct ButtonMappingsSection: View {
                   let index = state.mappings.firstIndex(of: editingOriginalMapping) else {
                 return
             }
-            state.mappings[index] = mapping
+            state.mappings[index] = mapping.fillingNativeSwipeDirections(comparedTo: editingOriginalMapping)
         }
+    }
+}
+
+extension Scheme.Buttons.Mapping {
+    // The recorder captures one direction. Fill gaps only after merging with existing bindings.
+    func fillingNativeSwipeDirections(comparedTo original: Self? = nil) -> Self {
+        guard let swipe = outcomes?.swipe else { return self }
+        let previous = original?.outcomes?.swipe
+        let native = Action.arg0(.nativeSwipe)
+        guard (swipe.up == native && previous?.up != native) ||
+            (swipe.down == native && previous?.down != native) ||
+            (swipe.left == native && previous?.left != native) ||
+            (swipe.right == native && previous?.right != native) else {
+            return self
+        }
+        var mapping = self
+        mapping.outcomes?.swipe = .init(
+            up: swipe.up ?? native, down: swipe.down ?? native,
+            left: swipe.left ?? native, right: swipe.right ?? native
+        )
+        return mapping
     }
 }
 

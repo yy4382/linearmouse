@@ -7,6 +7,30 @@ import SwiftUI
 import XCTest
 
 final class ButtonMappingActionBindingTests: XCTestCase {
+    func testNativeSwipeFillsUnassignedDirectionsAndPreservesExistingActions() throws {
+        typealias Mapping = Scheme.Buttons.Mapping
+        let native = Mapping.Action.arg0(.nativeSwipe)
+        let trigger = Scheme.Trigger(input: .button(.mouse(3)))
+        var mapping = Mapping(
+            trigger: trigger,
+            outcomes: .init(shortPress: .arg0(.auto), swipe: .init(left: .arg0(.missionControlSpaceLeft)))
+        )
+        XCTAssertEqual(mapping.fillingNativeSwipeDirections(), mapping)
+        mapping.mergeOutcomes(from: .init(trigger: trigger, outcomes: .init(swipe: .init(up: native))))
+        XCTAssertEqual(mapping.fillingNativeSwipeDirections(comparedTo: mapping), mapping)
+        let saved = mapping.fillingNativeSwipeDirections()
+        XCTAssertEqual(saved.outcomes?.shortPress, .arg0(.auto))
+        XCTAssertEqual(saved.outcomes?.swipe, .init(
+            up: native, down: native, left: .arg0(.missionControlSpaceLeft), right: native
+        ))
+        let config = Configuration(schemes: [
+            Scheme(if: [.init(app: "example.target")], buttons: .init(mappings: [saved]))
+        ])
+        let restored = try JSONDecoder().decode(Configuration.self, from: config.dump())
+        XCTAssertEqual(restored.matchScheme(withDevice: nil, withApp: "example.target").buttons.mappings, [saved])
+        XCTAssertNil(restored.matchScheme(withDevice: nil, withApp: "example.other").buttons.mappings)
+    }
+
     func testKindBindingReadsExistingActionKind() {
         let binding = makeActionBinding(.arg1(.mouseWheelScrollLeft(.pixel(12))))
 

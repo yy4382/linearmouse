@@ -501,7 +501,7 @@ extension ButtonActionExecutor {
         targetBundleIdentifier: String?
     ) throws {
         switch action {
-        case .arg0(.none), .arg0(.auto):
+        case .arg0(.none), .arg0(.auto), .arg0(.nativeSwipe):
             return
 
         case .arg0(.missionControlSpaceLeft):

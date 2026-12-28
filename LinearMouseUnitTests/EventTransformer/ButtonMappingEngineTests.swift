@@ -24,6 +24,72 @@ final class ButtonMappingEngineTests: XCTestCase {
         XCTAssertTrue(engine.buttonUp(.mouse(1), modifierFlags: [], at: ms(20)).consumesEvent)
     }
 
+    func testNativeSwipeKeepsClickFallbackAndDoesNotChangeOrdinarySwipes() {
+        var engine = engine([buttonMapping(4, swipe: .init(left: .arg0(.nativeSwipe), right: shortAction))])
+        _ = engine.buttonDown(.mouse(4), modifierFlags: [], at: 0)
+        XCTAssertTrue(engine.pointerMoved(deltaX: -7, deltaY: 5, at: ms(10)).nativeSwipeEvents.isEmpty)
+        XCTAssertTrue(engine.buttonUp(.mouse(4), modifierFlags: [], at: ms(20)).replaysBufferedEvents)
+
+        _ = engine.buttonDown(.mouse(4), modifierFlags: [], at: ms(30))
+        XCTAssertTrue(engine.pointerMoved(deltaX: 10, deltaY: 0, at: ms(40)).buffersEvent)
+        let swipe = engine.pointerMoved(deltaX: 50, deltaY: 0, at: ms(50))
+        XCTAssertEqual(swipe.actions, [shortAction])
+        XCTAssertTrue(swipe.nativeSwipeEvents.isEmpty)
+    }
+
+    func testNativeSwipeLocksAxisAndFollowsReversalUntilRelease() {
+        let native: Action = .arg0(.nativeSwipe)
+        let swipe = Mapping.SwipeActions(up: native, down: native, left: native, right: native)
+        var engine = engine([buttonMapping(4, short: shortAction, swipe: swipe)])
+        _ = engine.buttonDown(.mouse(4), modifierFlags: [], at: 0)
+        _ = engine.pointerMoved(for: .mouse(4), deltaX: -6, deltaY: 0, at: ms(10))
+        let start = engine.pointerMoved(for: .mouse(4), deltaX: -11, deltaY: 2, at: ms(20))
+        XCTAssertTrue(start.actions.isEmpty)
+        XCTAssertTrue(start.discardsBufferedEvents)
+        XCTAssertEqual(start.nativeSwipeEvents, [.began(axis: .horizontal, delta: -10)])
+        let cross = engine.pointerMoved(deltaX: 0, deltaY: 100, at: ms(30))
+        XCTAssertTrue(cross.consumesEvent)
+        XCTAssertTrue(cross.nativeSwipeEvents.isEmpty)
+        let back = engine.pointerMoved(for: .mouse(4), deltaX: 8, deltaY: 100, at: ms(40))
+        XCTAssertEqual(back.nativeSwipeEvents, [.changed(delta: 8)])
+        let end = engine.buttonUp(.mouse(4), modifierFlags: [], at: ms(50))
+        XCTAssertEqual(end.nativeSwipeEvents, [.ended])
+        XCTAssertTrue(end.actions.isEmpty)
+        XCTAssertFalse(engine.hasActiveInteraction)
+    }
+
+    func testNativeSwipeTracksLogitechMovementAndCancelsOnce() {
+        let button = Button.logitechControl(.init(controlID: 0xC3))
+        let native: Action = .arg0(.nativeSwipe)
+        var engine = engine([Mapping(
+            trigger: .init(input: .button(button)),
+            outcomes: .init(swipe: .init(up: native, down: native))
+        )])
+        for sign in [-1.0, 1.0] {
+            _ = engine.buttonDown(button, modifierFlags: [], at: 0)
+            let start = engine.pointerMoved(deltaX: 50, deltaY: sign * 60, at: ms(10))
+            XCTAssertEqual(start.nativeSwipeEvents, [.began(axis: .vertical, delta: sign * 53)])
+            let back = engine.pointerMoved(deltaX: 200, deltaY: -sign * 15, at: ms(20))
+            XCTAssertEqual(back.nativeSwipeEvents, [.changed(delta: -sign * 15)])
+            let cancel = sign < 0 ? engine.cancelInteractions(containing: button) : engine.reset()
+            XCTAssertEqual(cancel.nativeSwipeEvents, [.cancelled])
+            XCTAssertTrue(engine.buttonUp(button, modifierFlags: [], at: ms(30)).nativeSwipeEvents.isEmpty)
+        }
+    }
+
+    func testNativeSwipeResolvesAndEndsTogetherOnEarlyChordRelease() {
+        var engine = engine([
+            buttonMapping(4, swipe: .init(right: .arg0(.nativeSwipe))),
+            buttonMapping(4, simultaneous: [5], short: chordAction)
+        ])
+        _ = engine.buttonDown(.mouse(4), modifierFlags: [], at: 0)
+        XCTAssertTrue(engine.pointerMoved(deltaX: 17, deltaY: 0, at: ms(10)).nativeSwipeEvents.isEmpty)
+        let release = engine.buttonUp(.mouse(4), modifierFlags: [], at: ms(20))
+        XCTAssertEqual(release.nativeSwipeEvents, [.began(axis: .horizontal, delta: 10), .ended])
+        XCTAssertTrue(release.discardsBufferedEvents)
+        XCTAssertFalse(engine.hasActiveInteraction)
+    }
+
     func testConfiguredThresholdChangesWhenSwipeCommits() {
         for threshold in [20.0, 100.0] {
             var engine = ButtonMappingEngine(

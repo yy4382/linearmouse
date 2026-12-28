@@ -22,6 +22,7 @@ extension Scheme.Buttons.Mapping.Action {
         case auto
         case none
 
+        case nativeSwipe
         case missionControl
         case missionControlSpaceLeft = "missionControl.spaceLeft"
         case missionControlSpaceRight = "missionControl.spaceRight"

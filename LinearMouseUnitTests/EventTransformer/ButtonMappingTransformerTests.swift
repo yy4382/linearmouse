@@ -332,6 +332,39 @@ final class ButtonMappingTransformerTests: XCTestCase {
         XCTAssertEqual(warped, [location])
     }
 
+    func testNativeSwipeAcceptsMovedAndDraggedEventsAndReplaysOnlyClicks() throws {
+        guard #available(macOS 27, *) else { throw XCTSkip("Dock swipe requires macOS 27") }
+        var events = [CGEvent]()
+        let transformer = makeTransformer(
+            mappings: [
+                .init(
+                    trigger: .init(input: .button(.mouse(3))),
+                    outcomes: .init(swipe: .init(right: .arg0(.nativeSwipe)))
+                )
+            ],
+            scheduler: ButtonMappingTestTimerScheduler(),
+            eventSink: { events.append($0) }
+        )
+        let context = EventTransformerContext(device: nil)
+        XCTAssertNil(try transformer.transform(buttonEvent(button: 3, pressed: true), in: context))
+        XCTAssertNil(try transformer.transform(buttonEvent(button: 3, pressed: false), in: context))
+        XCTAssertEqual(events.map(\.type), [.otherMouseDown, .otherMouseUp])
+        XCTAssertEqual(events.map { $0.getIntegerValueField(.mouseEventButtonNumber) }, [3, 3])
+
+        for moved in [true, false] {
+            events.removeAll()
+            XCTAssertNil(try transformer.transform(buttonEvent(button: 3, pressed: true), in: context))
+            for delta in [30.0, -10.0] {
+                let event = try moved ? mouseMovedEvent(deltaX: delta) : draggedEvent(button: 3, deltaX: delta)
+                _ = transformer.transform(event, in: context)
+            }
+            XCTAssertEqual(events.map(\.type.rawValue), [30, 30])
+            XCTAssertNil(try transformer.transform(buttonEvent(button: 3, pressed: false), in: context))
+            XCTAssertEqual(events.map(\.type.rawValue), [30, 30, 30])
+            XCTAssertFalse(transformer.hasActiveInteraction)
+        }
+    }
+
     func testLockedAndUnlockedSwipesRecognizeIdenticalDeltasAtTheSameEvent() throws {
         for lockPointer in [false, true] {
             for usesMouseMoved in [false, true] {

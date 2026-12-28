@@ -2,6 +2,7 @@
 // Copyright (c) 2021-2026 LinearMouse
 
 import Foundation
+import GestureKit
 import KeyKit
 import os.log
 
@@ -48,6 +49,7 @@ final class ButtonMappingTransformer: EventTransformer {
     private final class RecognitionLane {
         var engine: ButtonMappingEngine
         var bufferedEvents = [DeferredEvent]()
+        var nativeSwipe: DockSwipeSession?
 
         init(engine: ButtonMappingEngine) {
             self.engine = engine
@@ -119,7 +121,20 @@ final class ButtonMappingTransformer: EventTransformer {
             .scheduleSyntheticClickRelease,
         syntheticClickEventSink: @escaping (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) }
     ) {
-        self.mappings = mappings
+        // A configuration may have been copied from a newer Mac. Leave unsupported gestures unbound.
+        self.mappings = mappings.map { mapping in
+            guard var swipe = mapping.outcomes?.swipe else { return mapping }
+            let native = Mapping.Action.arg0(.nativeSwipe)
+            guard [swipe.up, swipe.down, swipe.left, swipe.right].contains(native),
+                  !DockSwipeSession.isSupported else { return mapping }
+            if swipe.up == native { swipe.up = nil }
+            if swipe.down == native { swipe.down = nil }
+            if swipe.left == native { swipe.left = nil }
+            if swipe.right == native { swipe.right = nil }
+            var mapping = mapping
+            mapping.outcomes?.swipe = swipe.isEmpty ? nil : swipe
+            return mapping
+        }
         self.universalBackForward = universalBackForward
         self.policy = policy
         self.scrollRecognizer = scrollRecognizer
@@ -470,8 +485,10 @@ final class ButtonMappingTransformer: EventTransformer {
 
         // An action recognized by this event outranks pending tracking, even
         // when that other lane also owns an unrelated committed hold.
-        if lhs.output.actions.isEmpty != rhs.output.actions.isEmpty {
-            return lhs.output.actions.isEmpty
+        let lhsPending = lhs.output.actions.isEmpty && lhs.output.nativeSwipeEvents.isEmpty
+        let rhsPending = rhs.output.actions.isEmpty && rhs.output.nativeSwipeEvents.isEmpty
+        if lhsPending != rhsPending {
+            return lhsPending
         }
 
         let lhsStatePriority = recognitionStatePriority(lhs.engine.state)
@@ -566,6 +583,25 @@ final class ButtonMappingTransformer: EventTransformer {
 
     private func process(_ output: ButtonMappingEngine.Output, in lane: RecognitionLane?) {
         cancelCompetingGestureIfNeeded(after: output, in: lane)
+
+        // Only the winning recognition lane may post events to the Dock.
+        for event in output.nativeSwipeEvents {
+            guard let lane else { break }
+            let time = TimeInterval(monotonicClock()) / 1_000_000_000
+            switch event {
+            case let .began(axis, delta):
+                let location = pointerAnchor ?? CGEvent(source: nil)?.location ?? .zero
+                lane.nativeSwipe = DockSwipeSession(
+                    vertical: axis == .vertical, location: location, post: fallbackEventSink
+                )
+                lane.nativeSwipe?.move(delta: delta, at: time)
+            case let .changed(delta):
+                lane.nativeSwipe?.move(delta: delta, at: time)
+            case .ended, .cancelled:
+                lane.nativeSwipe?.finish(at: time, cancelled: event == .cancelled)
+                lane.nativeSwipe = nil
+            }
+        }
 
         for action in output.actions {
             os_log(

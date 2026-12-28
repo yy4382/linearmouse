@@ -1,14 +1,19 @@
 // MIT License
 // Copyright (c) 2021-2026 LinearMouse
 
+import GestureKit
 import SwiftUI
 
 struct ButtonMappingActionPicker: View {
     @Binding var actionType: ActionType
     var label: LocalizedStringKey = "Action"
+    var isSwipe = false
 
     var body: some View {
         Picker(selection: $actionType) {
+            if isSwipe, DockSwipeSession.isSupported {
+                ActionType.arg0(.nativeSwipe).label.tag(ActionType.arg0(.nativeSwipe))
+            }
             ActionTypeTreeView(nodes: Self.actionTypeTree)
         } label: {
             Text(label)

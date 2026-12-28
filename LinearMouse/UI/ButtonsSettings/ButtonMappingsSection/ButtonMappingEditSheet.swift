@@ -278,16 +278,16 @@ private struct ButtonMappingActionsEditor: View {
                 ButtonMappingAction(action: $mapping.longPressAction, label: "Long press action")
             }
             if mapping.outcomes?.swipe?.up != nil {
-                ButtonMappingAction(action: $mapping.swipeUpAction, label: "Swipe up action")
+                ButtonMappingAction(action: $mapping.swipeUpAction, label: "Swipe up action", isSwipe: true)
             }
             if mapping.outcomes?.swipe?.down != nil {
-                ButtonMappingAction(action: $mapping.swipeDownAction, label: "Swipe down action")
+                ButtonMappingAction(action: $mapping.swipeDownAction, label: "Swipe down action", isSwipe: true)
             }
             if mapping.outcomes?.swipe?.left != nil {
-                ButtonMappingAction(action: $mapping.swipeLeftAction, label: "Swipe left action")
+                ButtonMappingAction(action: $mapping.swipeLeftAction, label: "Swipe left action", isSwipe: true)
             }
             if mapping.outcomes?.swipe?.right != nil {
-                ButtonMappingAction(action: $mapping.swipeRightAction, label: "Swipe right action")
+                ButtonMappingAction(action: $mapping.swipeRightAction, label: "Swipe right action", isSwipe: true)
             }
 
             if mapping.supportsPressBehaviorSelection {
