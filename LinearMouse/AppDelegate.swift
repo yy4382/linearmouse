@@ -3,7 +3,6 @@
 
 import AppMover
 import Combine
-import LaunchAtLogin
 import os.log
 import SwiftUI
 
@@ -41,14 +40,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var lifecycleReady = false
     private var workspaceNotificationObservers = [NSObjectProtocol]()
     private var terminationRequest: BoundedCleanupRequest?
-
-    /// Runs the one-time legacy -> SMAppService login-item migration on launch.
-    ///
-    /// It's a no-op below macOS 13 and after the first successful run. This call
-    /// was lost in 5437d88 and is restored here (issue #1328).
-    override init() {
-        LaunchAtLogin.migrateIfNeeded()
-    }
 
     func applicationWillFinishLaunching(_: Notification) {
         guard ProcessEnvironment.isRunningApp else {

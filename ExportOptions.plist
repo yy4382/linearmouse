@@ -10,7 +10,5 @@
 	<string>Developer ID Application</string>
 	<key>signingStyle</key>
 	<string>manual</string>
-	<key>teamID</key>
-	<string>C5686NKYJ7</string>
 </dict>
 </plist>

@@ -34,17 +34,16 @@ class ConfigurationState: ObservableObject {
             .first {
             urls.append(
                 URL(
-                    fileURLWithPath: "linearmouse/linearmouse.json",
+                    fileURLWithPath: "LinearMouseNS/linearmouse.json",
                     relativeTo: applicationSupportURL
                 )
             )
         }
 
-        // Deprecated: still read so existing configurations keep working, but no
-        // longer used for new configurations.
+        // Keep the fallback separate from the original app as well.
         urls.append(
             URL(
-                fileURLWithPath: ".config/linearmouse/linearmouse.json",
+                fileURLWithPath: ".config/linearmousens/linearmouse.json",
                 relativeTo: FileManager.default.homeDirectoryForCurrentUser
             )
         )

@@ -36,7 +36,7 @@
 /* Begin PBXFileReference section */
 		B716F16226BC18AB0052F551 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = SOURCE_ROOT; };
 		B716F16326BC19350052F551 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
-		B75A06182671E9D800BEAF77 /* LinearMouse.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LinearMouse.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B75A06182671E9D800BEAF77 /* LinearMouseNS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LinearMouseNS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B7ADF9952748ED620005B02D /* LinearMouseUnitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LinearMouseUnitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B7CD86AB27B38B26006C5C37 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -115,7 +115,7 @@
 		B75A06192671E9D800BEAF77 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				B75A06182671E9D800BEAF77 /* LinearMouse.app */,
+				B75A06182671E9D800BEAF77 /* LinearMouseNS.app */,
 				B7ADF9952748ED620005B02D /* LinearMouseUnitTests.xctest */,
 			);
 			name = Products;
@@ -157,8 +157,8 @@
 				975979DA2A6BA1A700016EDF /* ObservationToken */,
 				97FD5B542CCDF2A600125BFE /* Sparkle */,
 			);
-			productName = LinearMouse;
-			productReference = B75A06182671E9D800BEAF77 /* LinearMouse.app */;
+			productName = LinearMouseNS;
+			productReference = B75A06182671E9D800BEAF77 /* LinearMouseNS.app */;
 			productType = "com.apple.product-type.application";
 		};
 		B7ADF9942748ED620005B02D /* LinearMouseUnitTests */ = {
@@ -466,7 +466,8 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(LM_DEPLOYMENT_TARGET)";
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = LinearMouse;
+				PRODUCT_NAME = LinearMouseNS;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "LinearMouse/LinearMouse-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -489,7 +490,8 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(LM_DEPLOYMENT_TARGET)";
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = LinearMouse;
+				PRODUCT_NAME = LinearMouseNS;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "LinearMouse/LinearMouse-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -515,7 +517,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LinearMouse.app/Contents/MacOS/LinearMouse";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LinearMouseNS.app/Contents/MacOS/LinearMouseNS";
 			};
 			name = Debug;
 		};
@@ -538,7 +540,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LinearMouse.app/Contents/MacOS/LinearMouse";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LinearMouseNS.app/Contents/MacOS/LinearMouseNS";
 			};
 			name = Release;
 		};
